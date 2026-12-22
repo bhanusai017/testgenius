@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "components.html" import metric_card, status_badge, empty_state %}
+{% block title %}Quality Reports{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><span class="eyebrow">QUALITY ANALYTICS</span><h2>Quality Reports</h2><p>A clear view of observed test results and suite coverage.</p></div>
+  <div class="heading-actions"><a class="button button-secondary" href="{{ url_for('reports.export_report') }}"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M5 17v3h14v-3"/></svg>Export CSV</a><button class="button button-primary" type="button" data-print><svg viewBox="0 0 24 24"><path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M7 14h10v7H7z"/></svg>Generate report</button></div>
+</div>
+<div class="report-hero-grid">
+  <section class="panel-glass quality-score-panel">
+    <div><span class="eyebrow">OBSERVED QUALITY INDEX</span><h3>Overall quality score</h3><p>Calculated from this workspace's test results—not a predictive score.</p><div class="score-legend"><span>Mean of pass rate and executed-case coverage</span></div></div>
+    <div class="score-gauge" style="--score:{{ report.quality_score or 0 }}"><div><strong>{% if report.quality_score is not none %}{{ report.quality_score }}{% else %}—{% endif %}</strong><small>{% if report.quality_score is not none %}/ 100{% else %}NO DATA{% endif %}</small></div></div>
+  </section>
+  <section class="panel-glass quality-facts-panel">
+    <div class="quality-fact"><span class="fact-indicator cyan"></span><span><small>Test coverage</small><strong>{% if report.assertions %}{{ report.coverage }}%{% else %}No run data{% endif %}</strong></span></div>
+    <div class="quality-fact"><span class="fact-indicator green"></span><span><small>Pass rate</small><strong>{% if report.assertions %}{{ report.pass_percent }}%{% else %}No run data{% endif %}</strong></span></div>
+    <div class="quality-fact"><span class="fact-indicator {% if report.risk_distribution.High %}red{% else %}green{% endif %}"></span><span><small>Observed defect risk</small><strong>{% if report.risk_distribution.High %}{{ report.risk_distribution.High }} high-risk{% elif report.assertions %}No high risk observed{% else %}Insufficient data{% endif %}</strong></span></div>
+    <div class="quality-fact"><span class="fact-indicator purple"></span><span><small>Regression health</small><strong>{{ report.regression_health }}</strong></span></div>
+  </section>
+</div>
+<section class="metric-grid report-metrics">
+  {{ metric_card("Executed results", report.assertions, report.blocked ~ " not executable", '<svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1.3 1.3L6.5 5"/></svg>', "blue") }}
+  {{ metric_card("Passed", report.passed, (report.pass_percent ~ "% observed pass rate") if report.assertions else "Waiting for execution data", '<svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg>', "green") }}
+  {{ metric_card("Failed", report.failed, (report.failure_percent ~ "% observed failure rate") if report.assertions else "Waiting for execution data", '<svg viewBox="0 0 24 24"><path d="m18 6-12 12M6 6l12 12"/></svg>', "red") }}
+  {{ metric_card("Defects", report.defects, "Recorded from failed results", '<svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/></svg>', "purple") }}
+</section>
+
+<div class="report-chart-grid">
+  <section class="panel-glass chart-card wide-chart">
+    <div class="section-heading"><div><span class="eyebrow">EXECUTION OVER TIME</span><h3>Test execution trend</h3><p>Recorded results per day for the last 90 days.</p></div></div>
+    {% if report.assertions %}<div class="chart-legend"><span><i class="legend-line total"></i>Executed</span><span><i class="legend-line pass"></i>Passed</span><span><i class="legend-line fail"></i>Failed</span></div><div class="report-canvas-wrap"><canvas id="report-trend" aria-label="Test execution trend from recorded results"></canvas></div>
+    {% else %}{{ empty_state("No execution trend yet", "Run tests to create a trend from observed results.") }}{% endif %}
+  </section>
+  <section class="panel-glass chart-card">
+    <div class="section-heading"><div><span class="eyebrow">RESULT BREAKDOWN</span><h3>Test result distribution</h3><p>Completed assertions and cases that were not executable.</p></div></div>
+    {% if report.total %}<div class="report-donut-wrap"><canvas id="report-outcome" aria-label="Pass, fail, and blocked test distribution"></canvas><div class="report-chart-legend"><span><i class="risk-key low"></i>Passed {{ report.passed }}</span><span><i class="risk-key high"></i>Failed {{ report.failed }}</span><span><i class="risk-key medium"></i>Not executable {{ report.blocked }}</span></div></div>
+    {% else %}{{ empty_state("No result distribution", "There are no recorded test results yet.") }}{% endif %}
+  </section>
+  <section class="panel-glass chart-card">
+    <div class="section-heading"><div><span class="eyebrow">OBSERVED DEFECTS</span><h3>Defect severity</h3><p>Risk labels assigned to actual failures.</p></div></div>
+    {% if report.defects %}<div class="risk-bars"><div><span>High</span><div><i class="bar-high" data-value="{{ report.risk_distribution.High }}"></i></div><strong>{{ report.risk_distribution.High }}</strong></div><div><span>Medium</span><div><i class="bar-medium" data-value="{{ report.risk_distribution.Medium }}"></i></div><strong>{{ report.risk_distribution.Medium }}</strong></div><div><span>Low</span><div><i class="bar-low" data-value="{{ report.risk_distribution.Low }}"></i></div><strong>{{ report.risk_distribution.Low }}</strong></div></div>
+    {% else %}{{ empty_state("No severity data", "Risk distribution will be based on observed failed results.") }}{% endif %}
+  </section>
+  <section class="panel-glass chart-card">
+    <div class="section-heading"><div><span class="eyebrow">TESTED AREAS</span><h3>Module quality</h3><p>Failure rate among executed cases by scenario area.</p></div></div>
+    {% if report.assertions %}<div class="report-canvas-wrap module-chart-wrap"><canvas id="module-chart" aria-label="Observed failure rate by test area"></canvas></div>
+    {% else %}{{ empty_state("No module data", "Run tests to compare observed outcomes across scenario areas.") }}{% endif %}
+  </section>
+</div>
+<div class="report-footer-note"><span class="tiny-online"></span><span>Execution time recorded: <strong>{{ "%.3f"|format(report.execution_seconds) }}s</strong> across {{ report.assertions }} assertion{{ '' if report.assertions == 1 else 's' }}.</span><span>Exported data contains only recorded results.</span></div>
+<section class="panel-glass" style="margin-top:15px">
+  <div class="section-heading"><div><span class="eyebrow">FAILURE ANALYSIS</span><h3>Reasons for Test Failures</h3><p>Actual Selenium or HTTP failure details recorded in the database.</p></div></div>
+  {% if report.failures %}
+  <div class="execution-log">{% for failure in report.failures %}<article class="log-row"><span class="activity-status failed"></span><time>{{ "%.3f"|format(failure.duration_seconds) }}s</time><div class="log-message"><strong>{{ failure.case_key }} — {{ failure.status|upper }}</strong><small>{{ failure.scenario or 'Test scenario unavailable' }}</small>{% if failure.actual_result %}<p><strong>Actual:</strong> {{ failure.actual_result }}</p>{% endif %}{% if failure.error_message %}<p><strong>Reason:</strong> {{ failure.error_message }}</p>{% endif %}{% if failure.screenshot_path %}<a class="text-link" href="/{{ failure.screenshot_path }}">View screenshot →</a>{% endif %}</div></article>{% endfor %}</div>
+  {% else %}{{ empty_state("No failure reasons", "Reports show reasons only when a real test fails or raises an execution error.") }}{% endif %}
+</section>
+<script type="application/json" id="report-data">{{ chart|tojson }}</script>
+{% endblock %}

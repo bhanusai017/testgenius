@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "components.html" import status_badge, empty_state %}
+{% block title %}{% if request.path == '/requirements' %}Requirements{% else %}Test Generator{% endif %}{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><span class="eyebrow">REQUIREMENT-TO-TEST PLANNING</span><h2>{% if request.path == '/requirements' %}Requirements{% else %}Test Generator{% endif %}</h2><p>{% if request.path == '/requirements' %}Capture and track software requirements across your QA workspace.{% else %}Turn software requirements into structured, editable test scenarios.{% endif %}</p></div>
+  <span class="engine-status"><i></i> Local generation engine online</span>
+</div>
+<div class="generator-banner panel-glass">
+  <div class="generator-banner-icon"><svg viewBox="0 0 48 48"><path d="M24 5 39 11v11c0 10-6 16-15 21C15 38 9 32 9 22V11z"/><path d="m17 24 5 5 10-11"/><path class="spark" d="m37 5 1.5 4.5L43 11l-4.5 1.5L37 17l-1.5-4.5L31 11l4.5-1.5z"/></svg></div>
+  <div><strong>From plain language to a stronger test plan.</strong><p>Generation is local and rule-based. These are test ideas—not execution results or AI model predictions.</p></div>
+  <div class="generator-type-list"><span>Positive</span><span>Negative</span><span>Edge case</span></div>
+</div>
+
+<div class="workspace-grid">
+  <section class="panel-glass generator-panel" id="generate">
+    <div class="section-heading"><div><span class="eyebrow">START WITH A REQUIREMENT</span><h3>Describe what your software should do</h3><p>Include user intent, inputs, and acceptance criteria for more actionable steps.</p></div><span class="section-index">01 / INPUT</span></div>
+    <form method="post" action="{{ url_for('requirements.create_requirement') }}" enctype="multipart/form-data" class="generator-form" id="generator-form">
+      <label class="field-label" for="title">Requirement name <span>OPTIONAL</span></label>
+      <input id="title" name="title" type="text" maxlength="120" placeholder="e.g. Secure account sign-in">
+      <label class="field-label" for="content">Requirement details</label>
+      <div class="editor-wrap"><div class="editor-gutter">01<br>02<br>03<br>04<br>05<br>06</div><textarea id="content" name="content" rows="8" placeholder="Example: Users should be able to log in using a valid email address and password. Invalid credentials should show a clear error without revealing which field was incorrect." required></textarea><span class="editor-language">USER STORY · TEXT</span></div>
+      <div class="field-hint">Separate acceptance criteria by sentence or line. Maximum upload size: 256 KB.</div>
+      <label class="upload-control" for="file"><span class="upload-icon"><svg viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5"/><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg></span><span><strong id="upload-name">Attach a requirements file</strong><small>UTF-8 plain text · .txt</small></span><span class="upload-browse">Browse files</span><input id="file" name="file" type="file" accept=".txt,text/plain"></label>
+      <div class="generator-actions"><button class="button button-primary" type="submit" id="generate-button"><svg viewBox="0 0 24 24"><path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7z"/></svg>Generate test cases</button><button class="button button-quiet" type="reset" id="clear-generator">Clear input</button></div>
+      <div class="generation-progress" id="generation-progress" hidden><span class="spinner"></span><span id="generation-message">Analyzing requirements...</span></div>
+    </form>
+  </section>
+
+  <section class="panel-glass requirements-panel">
+    <div class="section-heading"><div><span class="eyebrow">TRACEABILITY</span><h3>Requirements workspace</h3><p>{{ requirements|length }} stored requirement{{ '' if requirements|length == 1 else 's' }}</p></div><span class="section-index">02 / TRACK</span></div>
+    {% if requirements %}<div class="requirement-card-list">{% for item in requirements %}<article class="requirement-card" data-searchable>
+      <div class="requirement-card-top"><span class="requirement-id">REQ-{{ "%04d"|format(item.id) }}</span>{{ status_badge(item.status) }}</div>
+      <h4>{{ item.title }}</h4><p class="requirement-description">{{ item.content }}</p>
+      <div class="requirement-stats"><span><strong>{{ item.case_count }}</strong><small>Test cases</small></span><span><strong>{{ item.coverage }}{% if item.case_count %}%{% else %}—{% endif %}</strong><small>Executed coverage</small></span><span><strong>{{ item.failed_results or 0 }}</strong><small>Failed results</small></span></div>
+      <div class="requirement-card-footer"><span>Added {{ item.created_at }}</span><a href="{{ url_for('test_cases.test_cases') }}">View test cases <span>→</span></a></div>
+    </article>{% endfor %}</div>
+    {% else %}{{ empty_state("No requirements saved", "Add a user story or upload a text file. TestGenius will save it and generate a plan.", "#generate", "Create requirement") }}{% endif %}
+  </section>
+</div>
+{% endblock %}

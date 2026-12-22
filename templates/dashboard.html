@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+{% from "components.html" import metric_card, status_badge, empty_state %}
+{% block title %}Overview{% endblock %}
+{% block content %}
+<section class="hero-card panel-glass" style="margin-bottom:15px">
+  <div class="hero-copy">
+    <span class="hero-kicker"><span class="pulse-dot"></span> SOFTWARE UNDER TEST</span>
+    <h3>Test a Web Application</h3>
+    <p>Enter or select a real application, analyze its interface, and execute browser tests with Selenium.</p>
+    <form method="post" action="{{ url_for('test_application.connect_application') }}" style="display:flex;gap:8px;max-width:620px">
+      <input name="url" type="url" required placeholder="https://example.com" style="flex:1;min-width:0;padding:12px;border-radius:8px;border:1px solid var(--line-bright);background:rgba(5,9,18,.45);color:var(--text)">
+      <button class="button button-primary" type="submit">Connect & Analyze →</button>
+    </form>
+  </div>
+</section>
+
+<section class="panel-glass" id="sut-workspace" style="margin-bottom:15px;padding:18px">
+  <div class="section-heading"><div><span class="eyebrow">SOFTWARE UNDER TEST WORKSPACE</span><h3>Analyze and Test on this Page</h3><p>Connect, generate, execute, and review failures without leaving Overview.</p></div></div>
+  <div class="workspace-grid">
+    <div>
+      <form method="post" action="{{ url_for('test_application.connect_application') }}" class="generator-form">
+        <input type="hidden" name="return_to" value="overview">
+        <label class="field-label" for="overview-sut-url">Web application URL</label>
+        <input id="overview-sut-url" name="url" type="url" required value="{{ current_application.url if current_application else '' }}" placeholder="https://example.com">
+        <label class="field-label" for="overview-sut-name">Application name <span>OPTIONAL</span></label>
+        <input id="overview-sut-name" name="name" type="text" value="{{ current_application.name if current_application else '' }}" placeholder="My web application">
+        <button class="button button-primary" type="submit">Connect &amp; Analyze</button>
+      </form>
+    </div>
+    <div>
+      {% if current_application and current_application.analysis %}
+        {% set analysis = current_application.analysis %}
+        <div class="requirement-stats">
+          <span><strong>{{ analysis.title or current_application.name }}</strong><small>Application</small></span>
+          <span><strong>{{ analysis.form_count or 0 }}</strong><small>Forms</small></span>
+          <span><strong>{{ analysis.input_count or 0 }}</strong><small>Inputs</small></span>
+          <span><strong>{{ analysis.button_count or 0 }}</strong><small>Buttons</small></span>
+          <span><strong>{{ analysis.link_count or 0 }}</strong><small>Links</small></span>
+        </div>
+        <form method="post" action="{{ url_for('test_application.generate_application_tests') }}" class="generator-form" style="margin-top:12px">
+          <input type="hidden" name="url" value="{{ current_application.url }}">
+          <textarea name="requirement" class="sut-textarea" placeholder="Optional: describe login, search, cart, validation, or navigation behavior."></textarea>
+          <button class="button button-primary" type="submit">Generate Test Cases</button>
+        </form>
+      {% else %}
+        <div class="empty-state"><h3>Analyze an application</h3><p>The URL and its discovered elements appear here after a successful Selenium connection.</p></div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+{% if current_application %}
+<section class="panel-glass" id="sut-execution" style="margin-bottom:15px">
+  <div class="section-heading"><div><span class="eyebrow">SELENIUM EXECUTION</span><h3>Run Tests for {{ current_application.name }}</h3><p>{{ current_application.url }}</p></div></div>
+  {% if sut_cases %}
+  <form method="post" action="{{ url_for('execution.run_selenium_tests') }}" class="run-form">
+    <input type="hidden" name="target_url" value="{{ current_application.url }}">
+    <div class="run-case-list">
+      {% for case in sut_cases %}
+      <label class="run-case-option"><input type="checkbox" name="case_ids" value="{{ case.id }}" checked>
+        <span class="run-case-copy"><strong class="case-key">{{ case.case_key }}</strong><small>{{ case.scenario }}</small></span>
+        <span class="status-badge {{ 'passed' if case.test_type == 'Positive' else 'blocked' }}">{{ case.test_type }}</span>
+      </label>
+      {% endfor %}
+    </div>
+    <button class="button button-primary" type="submit">Execute Selected with Selenium</button>
+  </form>
+  {% else %}
+  <div class="empty-state"><h3>No generated tests yet</h3><p>Connect and analyze this application, then generate test cases above.</p></div>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="panel-glass" id="failure-reasons" style="margin-bottom:15px">
+  <div class="section-heading"><div><span class="eyebrow">FAILURE REASONS</span><h3>Actual Failure Details</h3><p>Reasons are taken from Selenium errors or the observed browser result.</p></div></div>
+  {% if failure_details %}
+  <div class="execution-log">
+    {% for failure in failure_details %}
+    <article class="log-row">
+      <span class="activity-status {{ failure.status }}"></span>
+      <time>{{ failure.duration_seconds|round(3) }}s</time>
+      <div class="log-message">
+        <strong>{{ failure.case_key }} — {{ failure.status|upper }}</strong>
+        <small>{{ failure.scenario or 'Test scenario unavailable' }}</small>
+        {% if failure.actual_result %}<p><strong>Actual:</strong> {{ failure.actual_result }}</p>{% endif %}
+        {% if failure.error_message %}<p><strong>Reason:</strong> {{ failure.error_message }}</p>{% endif %}
+        {% if failure.screenshot_path %}<a class="text-link" href="/{{ failure.screenshot_path }}">View screenshot →</a>{% endif %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state"><h3>No failures recorded</h3><p>A failure reason will appear only after a real Selenium or HTTP test fails.</p></div>
+  {% endif %}
+</section>
+
+<div class="page-heading overview-heading">
+  <div><span class="eyebrow">YOUR QUALITY COMMAND CENTER</span><h2>Overview</h2><p>Real-time visibility into your software quality.</p></div>
+  <a class="button button-primary" href="{{ url_for('requirements.generator') }}#generate"><svg viewBox="0 0 24 24"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>Generate test cases</a>
+</div>
+
+<section class="hero-card panel-glass">
+  <div class="hero-copy">
+    <span class="hero-kicker"><span class="pulse-dot"></span> TESTING OVERVIEW</span>
+    <h3>Your software quality,<br><span>at a glance.</span></h3>
+    <p>From requirements to reliable releases. Keep your test work connected and your results grounded in real runs.</p>
+    <a class="hero-link" href="{{ url_for('requirements.generator') }}#generate">Start with a requirement <span>→</span></a>
+  </div>
+  <div class="hero-visual" aria-hidden="true">
+    <div class="visual-orbit orbit-one"></div><div class="visual-orbit orbit-two"></div>
+    <div class="visual-core"><svg viewBox="0 0 64 64"><path d="M32 6 52 13v15c0 13-8.3 22-20 29C20.3 50 12 41 12 28V13z"/><path d="m22 31 7 7 14-16"/><path class="spark" d="m48 7 2-5 2 5 5 2-5 2-2 5-2-5-5-2z"/></svg></div>
+    <span class="visual-node node-a"><svg viewBox="0 0 24 24"><path d="M4 19V5m0 14h17"/><path d="m7 15 4-5 3 2 5-7"/></svg></span>
+    <span class="visual-node node-b"><svg viewBox="0 0 24 24"><path d="M8 5H5v14h3m8-14h3v14h-3M9 12l2 2 4-5"/></svg></span>
+    <span class="visual-node node-c"><svg viewBox="0 0 24 24"><path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7z"/></svg></span>
+    <span class="visual-caption">QUALITY SIGNALS <i></i> CONNECTED</span>
+  </div>
+  <div class="hero-metrics">
+    <div class="hero-metric"><span class="metric-icon purple"><svg viewBox="0 0 24 24"><path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7z"/><path d="m19 15 .7 2.3L22 18l-2.3.7L19 21l-.7-2.3L16 18l2.3-.7z"/></svg></span><span><small>Generation engine</small><strong>Local NLP <i class="tiny-online"></i></strong></span></div>
+    <div class="hero-metric"><span class="metric-icon cyan"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span><small>Case execution coverage</small><strong>{{ coverage }}%</strong></span></div>
+    <div class="hero-metric"><span class="metric-icon {% if high_risk_count %}red{% else %}green{% endif %}"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="M9 12h6"/></svg></span><span><small>Observed high-risk defects</small><strong>{{ high_risk_count if summary.passed + summary.failed else 'No run data' }}</strong></span></div>
+  </div>
+</section>
+
+<section class="workflow-strip" aria-label="TestGenius workflow">
+  <span class="workflow-label">YOUR QA WORKFLOW</span>
+  <a href="{{ url_for('requirements.requirements') }}">01 <b>Requirements</b></a><span class="workflow-arrow">›</span>
+  <a href="{{ url_for('requirements.generator') }}#generate">02 <b>Test generation</b></a><span class="workflow-arrow">›</span>
+  <a href="{{ url_for('test_cases.test_cases') }}">03 <b>Test cases</b></a><span class="workflow-arrow">›</span>
+  <a href="{{ url_for('execution.execution') }}">04 <b>Execution</b></a><span class="workflow-arrow">›</span>
+  <a href="{{ url_for('defects.defects') }}">05 <b>Defect analysis</b></a><span class="workflow-arrow">›</span>
+  <a href="{{ url_for('reports.reports') }}">06 <b>Reports</b></a>
+</section>
+
+<section class="metric-grid">
+  {{ metric_card("Test cases", summary.total_cases, requirement_count ~ " requirements in workspace", '<svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1.3 1.3L6.5 5m-3.5 7 1.3 1.3L6.5 11"/></svg>', "blue") }}
+  {{ metric_card("Passed tests", summary.passed, (summary.passed ~ " passing results recorded") if summary.total_executions else "No executions recorded yet", '<svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg>', "green") }}
+  {{ metric_card("Failed tests", summary.failed, (summary.failed ~ " results need review") if summary.failed else "No observed failures", '<svg viewBox="0 0 24 24"><path d="m18 6-12 12M6 6l12 12"/></svg>', "red") }}
+  {{ metric_card("Detected defects", summary.defects, (high_risk_count ~ " high risk observed") if summary.defects else "Based on recorded failures", '<svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="M12 8v4m0 4h.01"/></svg>', "purple") }}
+</section>
+
+<div class="dashboard-grid">
+  <section class="panel-glass activity-panel">
+    <div class="section-heading">
+      <div><span class="eyebrow">EXECUTION HISTORY</span><h3>Testing activity</h3><p>Actual test results recorded in your workspace.</p></div>
+      <div class="chart-filter" role="group" aria-label="Filter testing activity">
+        <button type="button" class="active" data-range="7">7 days</button><button type="button" data-range="30">30 days</button><button type="button" data-range="90">3 months</button>
+      </div>
+    </div>
+    {% if summary.passed + summary.failed %}
+    <div class="chart-legend"><span><i class="legend-line total"></i>Executed</span><span><i class="legend-line pass"></i>Passed</span><span><i class="legend-line fail"></i>Failed</span></div>
+    <div class="activity-chart-wrap"><canvas id="activity-chart" aria-label="Testing activity from recorded results"></canvas></div>
+    <script type="application/json" id="activity-data">{{ trend|tojson }}</script>
+    {% else %}
+    {{ empty_state("No test runs yet", "Run a configured test case to start building an activity trend from real results.", url_for('execution.execution'), "Run tests") }}
+    {% endif %}
+  </section>
+
+  <section class="panel-glass insights-panel">
+    <div class="section-heading"><div><span class="eyebrow">DATA-DRIVEN SIGNALS</span><h3><span class="sparkle">✳</span> Quality insights</h3><p>Based only on observed test activity.</p></div><span class="insights-mark"><svg viewBox="0 0 24 24"><path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7z"/></svg></span></div>
+    {% if insights %}
+    <div class="insight-list">{% for insight in insights %}<article class="insight-card {{ insight.kind }}"><span class="insight-dot"></span><div><h4>{{ insight.title }}</h4><p>{{ insight.detail }}</p><a href="{{ insight.href }}">{{ insight.action }} <span>→</span></a></div></article>{% endfor %}</div>
+    {% else %}
+    <div class="waiting-state"><div class="waiting-orbit"><span></span><i></i><b></b></div><h4>Waiting for more test data</h4><p>Insights will appear after the first real test execution.</p><a class="text-link" href="{{ url_for('execution.execution') }}">Go to test execution <span>→</span></a></div>
+    {% endif %}
+    <div class="insights-foot"><span class="tiny-online"></span> No synthetic predictions</div>
+  </section>
+</div>
+
+<div class="dashboard-grid lower-grid">
+  <section class="panel-glass">
+    <div class="section-heading"><div><span class="eyebrow">LATEST ACTIVITY</span><h3>Recent test results</h3></div><a class="text-link" href="{{ url_for('execution.execution') }}">All execution history <span>→</span></a></div>
+    {% if activity %}<div class="activity-list">{% for item in activity %}<article class="activity-row" data-searchable><span class="activity-status {{ item.status }}"></span><div class="activity-main"><strong>{{ item.case_key }}</strong><small>{{ item.scenario or "Deleted test case" }}</small></div>{{ status_badge(item.status) }}<time>{{ "%.3f"|format(item.duration_seconds) }}s</time></article>{% endfor %}</div>
+    {% else %}{{ empty_state("No results to show", "Your real pass, fail, and blocked outcomes will appear here after a run.", url_for('execution.execution'), "Open test execution") }}{% endif %}
+  </section>
+  <section class="panel-glass">
+    <div class="section-heading"><div><span class="eyebrow">REQUIREMENT TRACEABILITY</span><h3>Recent requirements</h3></div><a class="text-link" href="{{ url_for('requirements.requirements') }}">View all <span>→</span></a></div>
+    {% if recent_cases %}<div class="requirement-mini-list">{% for item in recent_cases %}<a class="requirement-mini" href="{{ url_for('test_cases.test_cases') }}"><span class="mini-type {{ item.test_type|lower }}">{{ item.test_type[:1] }}</span><span class="requirement-mini-copy"><strong>{{ item.requirement_title }}</strong><small>{{ item.scenario }}</small></span><span class="mini-arrow">↗</span></a>{% endfor %}</div>
+    {% else %}{{ empty_state("No requirements yet", "Add your first requirement to begin the QA workflow.", url_for('requirements.requirements'), "Add requirement") }}{% endif %}
+  </section>
+</div>
+{% endblock %}

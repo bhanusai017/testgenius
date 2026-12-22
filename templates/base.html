@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080c17">
+  <title>{% block title %}Overview{% endblock %} · TestGenius</title>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <div class="app-shell">
+    <div class="sidebar-scrim" id="sidebar-scrim"></div>
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="{{ url_for('dashboard.dashboard') }}" aria-label="TestGenius overview">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 42 42"><path class="brand-shield" d="M21 4 35 9v10c0 9-5.8 15-14 19C12.8 34 7 28 7 19V9z"/><path class="brand-check" d="m14 21 5 5 10-11"/><path class="brand-spark" d="m32 3 1.5 4.5L38 9l-4.5 1.5L32 15l-1.5-4.5L26 9l4.5-1.5z"/></svg>
+        </span>
+        <span class="brand-copy"><strong>TestGenius</strong><small>RULE-BASED QA</small></span>
+      </a>
+
+      <div class="workspace-label">WORKSPACE</div>
+      <nav class="sidebar-nav" aria-label="Main navigation">
+        <a class="nav-link {% if request.endpoint == 'dashboard.dashboard' %}active{% endif %}" href="{{ url_for('dashboard.dashboard') }}"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="11" width="7" height="10" rx="2"/><rect x="3" y="14" width="8" height="7" rx="2"/></svg><span>Overview</span></a>
+        <a class="nav-link {% if request.endpoint and request.endpoint.startswith('test_application.') %}active{% endif %}" href="{{ url_for('test_application.test_application') }}"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9S14.5 18.5 12 21c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3Z"/></svg><span>Test Application</span></a>
+        <a class="nav-link {% if request.path == '/requirements' %}active{% endif %}" href="{{ url_for('requirements.requirements') }}"><svg viewBox="0 0 24 24"><path d="M7 3h8l5 5v13H7a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z"/><path d="M15 3v6h5M8 13h8M8 17h6"/></svg><span>Requirements</span></a>
+        <a class="nav-link {% if request.path == '/test-generator' %}active{% endif %}" href="{{ url_for('requirements.generator') }}#generate"><svg viewBox="0 0 24 24"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="m19 15 .9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg><span>Test Generator</span></a>
+        <a class="nav-link {% if request.endpoint == 'test_cases.test_cases' %}active{% endif %}" href="{{ url_for('test_cases.test_cases') }}"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1.3 1.3L6.5 5m-3.5 7 1.3 1.3L6.5 11m-3.5 7 1.3 1.3L6.5 17"/></svg><span>Test Cases</span></a>
+        <a class="nav-link {% if request.endpoint == 'execution.execution' %}active{% endif %}" href="{{ url_for('execution.execution') }}"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4z"/></svg><span>Test Execution</span></a>
+        <a class="nav-link {% if request.endpoint == 'defects.defects' %}active{% endif %}" href="{{ url_for('defects.defects') }}"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="M12 8v4m0 4h.01"/></svg><span>Defect Analysis</span>{% if global_defect_count %}<span class="nav-count">{{ global_defect_count }}</span>{% endif %}</a>
+        <a class="nav-link {% if request.endpoint == 'reports.reports' %}active{% endif %}" href="{{ url_for('reports.reports') }}"><svg viewBox="0 0 24 24"><path d="M4 19V5m0 14h17"/><path d="m7 15 4-5 3 2 5-7"/><path d="M16 5h3v3"/></svg><span>Quality Reports</span></a>
+      </nav>
+
+      <button class="settings-link" id="settings-trigger" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.8 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.8-1l-1.7.7-1.4-2.4L7.1 15a8 8 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.8-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.8 1l1.7-.7 1.4 2.4-1.4 1.1a8 8 0 0 1-.1 2Z"/></svg><span>Settings</span></button>
+
+      <div class="sidebar-footer">
+        <div class="engine-card">
+          <span class="engine-icon"><svg viewBox="0 0 24 24"><path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7z"/><path d="m19 15 .7 2.3L22 18l-2.3.7L19 21l-.7-2.3L16 18l2.3-.7z"/></svg></span>
+          <span class="engine-copy"><strong>Rule Engine</strong><small><i></i>Online · local, rule-based</small></span>
+        </div>
+        <div class="version-row"><span>TestGenius</span><span>v1.0</span></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="icon-button menu-button" id="menu-trigger" type="button" aria-label="Open navigation"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+        <div class="topbar-welcome">
+          <h1>Good morning, Tester <span class="wave">👋</span></h1>
+          <p>Let's improve your software quality today.</p>
+        </div>
+        <div class="topbar-actions">
+          <label class="search-box" id="search-box"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg><input id="global-search" type="search" placeholder="Search this page..." aria-label="Search current page"><kbd>Ctrl K</kbd></label>
+          <button class="icon-button search-trigger" id="search-trigger" type="button" aria-label="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg></button>
+          <a class="icon-button notification-button" href="{{ url_for('defects.defects') }}" aria-label="View defects"><svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>{% if global_defect_count %}<i></i>{% endif %}</a>
+          <button class="icon-button theme-toggle" id="theme-toggle" type="button" aria-label="Toggle light theme"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg></button>
+          <span class="user-avatar">TG</span>
+        </div>
+      </header>
+
+      <section class="page-content">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}<div class="toast-stack">{% for category, message in messages %}<div class="toast {{ category }}" role="status"><span class="toast-mark">{% if category == 'error' %}!{% else %}✓{% endif %}</span>{{ message }}<button type="button" aria-label="Dismiss notification">×</button></div>{% endfor %}</div>{% endif %}
+        {% endwith %}
+        {% block content %}{% endblock %}
+      </section>
+    </main>
+  </div>
+
+  <dialog class="settings-modal" id="settings-modal">
+    <form method="dialog" class="modal-card">
+      <button class="modal-close" aria-label="Close settings">×</button>
+      <span class="eyebrow">WORKSPACE CONFIGURATION</span><h2>Settings</h2>
+      <div class="settings-row"><span><strong>Test generation engine</strong><small>Rule-based templates · no external API key needed</small></span><span class="status-badge passed">Online</span></div>
+      <div class="settings-row"><span><strong>Data storage</strong><small>SQLite · stored on this device</small></span><span class="settings-value">Local</span></div>
+      <div class="settings-row"><span><strong>Test execution</strong><small>PyTest · configured HTTP status checks</small></span><span class="settings-value">Ready</span></div>
+    </form>
+  </dialog>
+
+  <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

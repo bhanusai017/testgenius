@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% if step == 0 %}TestGenius{% else %}Step {{ step }} · TestGenius{% endif %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/wizard.css') }}">
+</head>
+<body>
+  <header class="wizard-header">
+    <a class="brand" href="{{ url_for('wizard.start') }}" aria-label="TestGenius home">
+      <span class="brand-mark">✓</span><span><strong>TESTGENIUS</strong><small>Software Testing Assistant</small></span>
+    </a>
+    {% if step > 0 %}
+    <nav class="progress" aria-label="Testing steps">
+      {% set labels=["Application","What to Test","Test Cases","Run Tests","Results","Report"] %}
+      {% for label in labels %}
+      <span class="progress-step {% if loop.index == step %}active{% elif loop.index < step %}complete{% endif %}">
+        <i>{% if loop.index < step %}✓{% else %}{{ loop.index }}{% endif %}</i><b>{{ label }}</b>
+      </span>
+      {% if not loop.last %}<span class="progress-line"></span>{% endif %}
+      {% endfor %}
+    </nav>
+    {% endif %}
+    <button class="help-button" type="button" onclick="document.getElementById('help-dialog').showModal()">? Need Help</button>
+  </header>
+
+  <main class="wizard-main">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}<div class="messages">{% for category,message in messages %}<p class="message {{ category }}">{{ message }}</p>{% endfor %}</div>{% endif %}
+    {% endwith %}
+
+    {% if step == 0 %}
+      <section class="landing">
+        <span class="eyebrow">TESTGENIUS</span>
+        <h1>Test your application<br><span>one simple step at a time.</span></h1>
+        <p>TestGenius guides you through testing an application, even if you have no software-testing experience.</p>
+        <a class="primary-button" href="{{ url_for('wizard.start') }}?step=1">Start Testing <span>→</span></a>
+
+        <section class="how-card">
+          <h2>How TestGenius Works</h2>
+          <div class="how-grid">
+            <article><b>1</b><div><strong>Enter your application</strong><span>Add the website you want to test.</span></div></article>
+            <article><b>2</b><div><strong>Tell us what to test</strong><span>Choose a feature or describe it in your own words.</span></div></article>
+            <article><b>3</b><div><strong>Create test cases</strong><span>TestGenius prepares simple checks.</span></div></article>
+            <article><b>4</b><div><strong>Run the tests</strong><span>The application is checked automatically.</span></div></article>
+            <article><b>5</b><div><strong>Understand results</strong><span>See what passed and what needs attention.</span></div></article>
+            <article><b>6</b><div><strong>Get a report</strong><span>Download a simple summary of the actual results.</span></div></article>
+          </div>
+        </section>
+      </section>
+
+    {% elif step == 1 or request.args.get('step') == '1' %}
+      <section class="step-card">
+        <span class="step-count">STEP 1 OF 6</span>
+        <h1>Step 1: Add Your Application</h1>
+        <p class="instruction">Enter the URL of the web application you want to test.</p>
+        <form method="post" action="{{ url_for('wizard.add_application') }}" class="simple-form">
+          <label for="application-url">Application URL</label>
+          <input id="application-url" name="url" type="url" required placeholder="https://example.com" value="{{ state.url if state and state.url else '' }}">
+          <small>Example: https://www.saucedemo.com/</small>
+          {% if state and state.technical_error %}
+          <details class="technical-details"><summary>View technical details</summary><pre>{{ state.technical_error }}</pre></details>
+          {% endif %}
+          <div class="navigation">
+            <span></span>
+            <button class="primary-button" type="submit">Continue →</button>
+          </div>
+        </form>
+      </section>
+
+    {% elif step == 2 %}
+      <section class="step-card">
+        <span class="step-count">STEP 2 OF 6</span>
+        <h1>Step 2: What Would You Like to Test?</h1>
+        <p class="instruction">You do not need to know software testing. Choose an option or describe what you want to check.</p>
+        <form method="post" action="{{ url_for('wizard.generate') }}" class="choice-form">
+          <div class="choice-grid">
+            {% set choices=[
+              ('Login','Check whether users can log in correctly.','🔐'),
+              ('Forms','Check whether forms accept valid and invalid information.','📝'),
+              ('Buttons & Links','Check whether important buttons and links work.','🔗'),
+              ('Main Features','Check the main functions of the application.','⚙️'),
+              ('Everything','Let TestGenius identify and check important features.','✨')
+            ] %}
+            {% for value,description,icon in choices %}
+            <label class="choice-card {% if value == 'Everything' %}recommended{% endif %}">
+              <input type="radio" name="choice" value="{{ value }}" {% if value == 'Everything' %}checked{% endif %}>
+              <span class="choice-icon">{{ icon }}</span>
+              <strong>{{ value }}</strong>
+              {% if value == 'Everything' %}<em>Recommended if you are not sure</em>{% endif %}
+              <small>{{ description }}</small>
+            </label>
+            {% endfor %}
+          </div>
+          <label class="own-test" for="description">Or describe your own test</label>
+          <textarea id="description" name="description" placeholder="Test whether a user can log in with a valid username and password."></textarea>
+          <div class="navigation">
+            <a class="back-button" href="{{ url_for('wizard.start') }}?step=1">← Back</a>
+            <button class="primary-button" type="submit">Generate Test Cases →</button>
+          </div>
+        </form>
+      </section>
+
+    {% elif step == 3 %}
+      <section class="step-card wide">
+        <span class="step-count">STEP 3 OF 6</span>
+        <h1>Step 3: Test Cases</h1>
+        <p class="instruction">TestGenius created these checks for your application.</p>
+        {% if cases %}
+        <div class="test-list">
+          {% for case in cases %}
+          <article class="test-card">
+            <div><span class="test-id">{{ case.case_key }}</span><strong>{{ case.scenario }}</strong><p>{{ case.expected_result }}</p></div>
+            <span class="test-type {{ case.test_type|lower }}">{{ 'Normal' if case.test_type == 'Positive' else 'Error' if case.test_type == 'Negative' else 'Edge' }}</span>
+          </article>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-box">No test cases are ready yet. Go back and generate tests.</div>
+        {% endif %}
+        <div class="navigation">
+          <a class="back-button" href="{{ url_for('wizard.what_to_test') }}">← Back</a>
+          <a class="primary-button" href="{{ url_for('wizard.run_tests') }}">Run These Tests →</a>
+        </div>
+      </section>
+
+    {% elif step == 4 %}
+      <section class="step-card">
+        <span class="step-count">STEP 4 OF 6</span>
+        <h1>Step 4: Run Your Tests</h1>
+        <p class="instruction">TestGenius will test your application automatically. You do not need to configure anything.</p>
+        <form method="post" action="{{ url_for('execution.run_selenium_tests') }}" class="run-all-form">
+          <input type="hidden" name="target_url" value="{{ state.url }}">
+          {% for case_id in wizard_case_ids or [] %}
+          <input type="hidden" name="case_ids" value="{{ case_id }}">
+          {% endfor %}
+          <button class="primary-button large" type="submit">▶ Run All Tests</button>
+          <p class="automatic-steps"><span>✓ Connecting to application</span><span>✓ Opening application</span><span>● Running test cases</span></p>
+        </form>
+        <div class="navigation">
+          <a class="back-button" href="{{ url_for('wizard.test_cases') }}">← Back</a>
+          <a class="primary-button" href="{{ url_for('wizard.results') }}">Continue to Results →</a>
+        </div>
+      </section>
+
+    {% elif step == 5 %}
+      <section class="step-card wide">
+        <span class="step-count">STEP 5 OF 6</span>
+        <h1>Step 5: Test Results</h1>
+        <p class="instruction">Here is what happened during the tests.</p>
+        <div class="summary-cards">
+          <article><strong>{{ counts.passed or 0 }}</strong><span>Tests Passed</span></article>
+          <article class="failed"><strong>{{ counts.failed or 0 }}</strong><span>Tests Failed</span></article>
+          <article><strong>{{ counts.total or 0 }}</strong><span>Tests Checked</span></article>
+        </div>
+        <div class="result-list">
+          {% for result in results %}
+          <article class="result-card">
+            <span class="status {% if result.status == 'passed' %}passed{% elif result.status == 'failed' %}failed{% else %}attention{% endif %}">
+              {% if result.status == 'passed' %}🟢 PASSED{% elif result.status == 'failed' %}🔴 FAILED{% else %}🟡 NEEDS ATTENTION{% endif %}
+            </span>
+            <h3>{{ result.case_key }} — {{ result.scenario or 'Application check' }}</h3>
+            {% if result.status == 'passed' %}<p>The application behaved as expected during this check.</p>{% else %}
+              {% if result.actual_result %}<p><strong>What happened:</strong> {{ result.actual_result }}</p>{% endif %}
+              {% if result.error_message %}<p><strong>Reason:</strong> {{ result.error_message }}</p>{% else %}<p><strong>Reason:</strong> The application did not behave as expected.</p>{% endif %}
+              {% if result.screenshot_path %}<a href="/{{ result.screenshot_path }}">View Screenshot</a>{% endif %}
+            {% endif %}
+          </article>
+          {% endfor %}
+        </div>
+        {% if not results %}<div class="empty-box">No test results yet. Return to Run Tests to run this testing session.</div>{% endif %}
+        <div class="navigation">
+          <a class="back-button" href="{{ url_for('wizard.run_tests') }}">← Back</a>
+          <a class="primary-button" href="{{ url_for('wizard.report') }}">Continue to Report →</a>
+        </div>
+      </section>
+
+    {% elif step == 6 %}
+      <section class="step-card wide">
+        <span class="step-count">STEP 6 OF 6</span>
+        <h1>Step 6: Test Report</h1>
+        <p class="instruction">Your testing is complete. Here is a simple summary of what TestGenius found.</p>
+        <div class="report-card">
+          <dl>
+            <div><dt>Application Tested</dt><dd>{{ state.url or 'Not available' }}</dd></div>
+            <div><dt>Tests Performed</dt><dd>{{ counts.total or 0 }}</dd></div>
+            <div><dt>Passed</dt><dd>{{ counts.passed or 0 }}</dd></div>
+            <div><dt>Failed</dt><dd>{{ counts.failed or 0 }}</dd></div>
+            <div><dt>Problems Found</dt><dd>{{ defect_count or 0 }}</dd></div>
+          </dl>
+          <h2>Overall Result</h2>
+          <p>{% if counts.total %}{% if counts.failed %}The application passed {{ counts.passed }} of {{ counts.total }} tests. The failures are described in the results and should be reviewed.{% else %}The application passed all {{ counts.total }} tests checked.{% endif %}{% else %}No tests were recorded for this session yet.{% endif %}</p>
+        </div>
+        <div class="navigation">
+          <a class="back-button" href="{{ url_for('wizard.results') }}">← Back</a>
+          <a class="primary-button" href="{{ url_for('reports.export_report') }}">Download Report ↓</a>
+        </div>
+      </section>
+    {% endif %}
+  </main>
+
+  <dialog id="help-dialog" class="help-dialog">
+    <button type="button" class="close-help" onclick="this.closest('dialog').close()">×</button>
+    <h2>Need Help?</h2>
+    <article><strong>What is a test case?</strong><p>A test case is simply a check that TestGenius performs on your application.</p></article>
+    <article><strong>What is a failed test?</strong><p>It means the application did not behave as expected during that check.</p></article>
+    <article><strong>Do I need testing knowledge?</strong><p>No. TestGenius guides you through the process.</p></article>
+  </dialog>
+</body>
+</html>

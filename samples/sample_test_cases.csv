@@ -1,0 +1,3 @@
+Test Case ID,Scenario,Test Type,HTTP Method,API Path,Expected Status
+DEMO-HEALTH-OK,Health check responds while service is available,Positive,GET,/health,200
+DEMO-HEALTH-MISSING,Unknown endpoint is handled as not found,Negative,GET,/missing,404

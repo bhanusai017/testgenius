@@ -1,0 +1,8 @@
+__pycache__/
+.pytest_cache/
+.venv/
+venv/
+*.py[cod]
+testgenius.db
+*.db-journal
+static/screenshots/

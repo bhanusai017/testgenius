@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Test Application{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><span class="eyebrow">SOFTWARE UNDER TEST</span><h2>Test a Web Application</h2><p>Connect to a real website, analyze its elements, and execute browser tests with Selenium.</p></div>
+</div>
+
+<section class="workflow-strip" aria-label="Test Application setup steps">
+  <span class="workflow-label">QUICK START</span>
+  <a href="#connect"><strong>1</strong> Connect</a><span class="workflow-arrow">›</span>
+  <a href="#analyze"><strong>2</strong> Analyze</a><span class="workflow-arrow">›</span>
+  <a href="#generate"><strong>3</strong> Generate tests</a><span class="workflow-arrow">›</span>
+  <a href="{{ url_for('execution.execution') }}"><strong>4</strong> Execute</a>
+</section>
+
+<section class="panel-glass generator-banner">
+  <div class="generator-banner-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9S14.5 18.5 12 21c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3Z"/></svg></div>
+  <div><strong>Enter Web Application URL</strong><p>Only HTTP/HTTPS applications you own or are authorized to test.</p></div>
+</section>
+
+<div class="workspace-grid">
+  {% if not latest_analysis or request.args.get('reset') == '1' %}
+  <section class="panel-glass" id="connect">
+    <div class="section-heading"><div><span class="eyebrow">CONNECTION</span><h3>Connect & Analyze</h3><p>Selenium opens the application and records actual page elements.</p></div></div>
+    <form method="post" action="{{ url_for('test_application.connect_application') }}" class="generator-form">
+      <label class="field-label" for="sut-url">Application URL</label>
+      <input id="sut-url" name="url" type="url" required placeholder="https://example.com">
+      <label class="field-label" for="sut-name">Application name <span>OPTIONAL</span></label>
+      <input id="sut-name" name="name" type="text" placeholder="My web application">
+      <label class="field-label" for="sut-sample">Choose Sample Application</label>
+      <select id="sut-sample" name="sample" class="sut-select">
+        <option value="">No sample selected</option>
+        {% for sample in samples %}<option value="{{ sample.key }}">{{ sample.name }} — {{ sample.url }}</option>{% endfor %}
+      </select>
+      <button class="button button-primary" type="submit">Connect & Analyze →</button>
+    </form>
+  </section>
+  {% else %}
+  <section class="panel-glass" id="connect">
+    <div class="section-heading"><div><span class="eyebrow">CONNECTED APPLICATION</span><h3>{{ latest_analysis.title or applications[0].name }}</h3><p>{{ applications[0].url }}</p></div><span class="status-badge passed">Connected</span></div>
+    <div class="generator-form">
+      <p class="field-hint">Step 1 is complete. Review the discovered elements, add an optional requirement, then continue.</p>
+      <a class="button button-secondary" href="{{ url_for('test_application.test_application') }}?reset=1#connect">Change application</a>
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="panel-glass" id="analyze">
+    <div class="section-heading"><div><span class="eyebrow">APPLICATION ANALYSIS</span><h3>Discovered Elements</h3></div></div>
+    {% if applications and latest_analysis %}
+      {% set analysis = latest_analysis %}
+      <div class="requirement-stats">
+        <span><strong>{{ analysis.title or 'Untitled' }}</strong><small>Application</small></span>
+        <span><strong>{{ analysis.form_count or 0 }}</strong><small>Forms</small></span>
+        <span><strong>{{ analysis.input_count or 0 }}</strong><small>Inputs</small></span>
+        <span><strong>{{ analysis.button_count or 0 }}</strong><small>Buttons</small></span>
+        <span><strong>{{ analysis.link_count or 0 }}</strong><small>Links</small></span>
+        <span><strong>{{ analysis.select_count or 0 }}</strong><small>Selects</small></span>
+      </div>
+      <div class="requirement-card-list">
+        {% for form in analysis.forms or [] %}
+        <details class="requirement-card" open>
+          <summary><strong>Form {{ loop.index }}{% if form.name %} — {{ form.name }}{% endif %}</strong></summary>
+          <p class="requirement-description">Fields: {% for field in form.fields %}{{ field.text or field.name or field.placeholder or field.tag }}{% if not loop.last %}, {% endif %}{% endfor %}</p>
+          <p class="requirement-description">Buttons: {% for button in form.buttons %}{{ button.text or 'Submit' }}{% if not loop.last %}, {% endif %}{% endfor %}</p>
+        </details>
+        {% else %}
+        <div class="empty-state"><h3>No forms detected</h3><p>Selenium connected, but no visible form elements were found.</p></div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state"><h3>No application analyzed yet</h3><p>Enter a URL and connect to discover real page elements.</p></div>
+    {% endif %}
+  </section>
+</div>
+
+<section class="panel-glass" id="generate" style="margin-top:15px">
+  <div class="section-heading"><div><span class="eyebrow">REQUIREMENT INPUT</span><h3>Generate Selenium Test Cases</h3><p>Combine optional requirements with discovered elements.</p></div></div>
+  {% if applications and latest_analysis and request.args.get('reset') != '1' %}
+  <form method="post" action="{{ url_for('test_application.generate_application_tests') }}" class="generator-form">
+    <input type="hidden" name="url" value="{{ applications[0].url }}">
+    <label class="field-label" for="sut-requirement">Requirement <span>OPTIONAL</span></label>
+    <textarea id="sut-requirement" name="requirement" class="sut-textarea" placeholder="Users should be able to submit the detected forms with valid data."></textarea>
+    <button class="button button-primary" type="submit">Generate &amp; Continue to Test Cases →</button>
+  </form>
+  {% else %}
+  <div class="empty-state"><h3>Connect an application first</h3><p>Requirements become browser tests after Selenium discovers the target elements.</p></div>
+  {% endif %}
+</section>
+{% endblock %}
+  {% block scripts %}
+  <script>
+    (function () {
+      const hash = window.location.hash;
+      if (hash) {
+        requestAnimationFrame(() => {
+          const target = document.querySelector(hash);
+          if (target) target.scrollIntoView({behavior: "smooth", block: "start"});
+        });
+      }
+      const sample = document.getElementById("sut-sample");
+      const url = document.getElementById("sut-url");
+      const name = document.getElementById("sut-name");
+      if (sample && url && name) {
+        sample.addEventListener("change", function () {
+          if (this.value === "demo") {
+            url.value = "http://127.0.0.1:5000/sample/application";
+            name.value = "Demo Login & Search";
+          }
+        });
+      }
+    })();
+  </script>
+  {% endblock %}

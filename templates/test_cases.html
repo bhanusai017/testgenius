@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "components.html" import status_badge, empty_state %}
+{% block title %}Test Cases{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><span class="eyebrow">TEST DESIGN &amp; TRACEABILITY</span><h2>Test Cases</h2><p>Review generated scenarios, edit API checks, and run tests against your application.</p></div>
+  <div class="heading-actions"><a class="button button-secondary" href="{{ url_for('test_cases.export_test_cases') }}"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M5 17v3h14v-3"/></svg>Export CSV</a><a class="button button-primary" href="{{ url_for('execution.execution') }}#selenium-tests"><svg viewBox="0 0 24 24"><path d="m9 6 10 6-10 6z"/><circle cx="12" cy="12" r="9"/></svg>Continue to Execution</a></div>
+</div>
+<div class="notice notice-info"><span class="notice-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg></span><p><strong>Test plans are not test results.</strong> Configure a method, relative API path, and expected status to enable an executable check.</p></div>
+<section class="panel-glass" id="generated">
+  <div class="section-heading panel-section-heading"><div><span class="eyebrow">TEST LIBRARY</span><h3>Generated test cases <span class="count-chip">{{ cases|length }}</span></h3><p>Positive, negative, and edge scenarios from your saved requirements.</p></div></div>
+  {% if cases %}<div class="test-case-grid">{% for case in cases %}<article class="test-case-card panel-glass" data-searchable>
+    <div class="test-case-top"><span class="case-key">{{ case.case_key }}</span><div class="badge-group"><span class="type-badge type-{{ case.test_type|lower }}">{{ case.test_type }}{% if case.test_type == "Edge" %} case{% endif %}</span>{% if case.latest_status %}{{ status_badge(case.latest_status) }}{% else %}<span class="status-badge not-executed">Not executed</span>{% endif %}</div></div>
+    <h4>{{ case.scenario }}</h4><div class="case-requirement"><svg viewBox="0 0 24 24"><path d="M7 3h8l5 5v13H7a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z"/><path d="M15 3v6h5"/></svg>{{ case.requirement_title }}</div>
+    <div class="case-detail-grid"><div class="case-detail"><span class="detail-label">TEST STEPS</span><pre>{{ case.steps }}</pre></div><div class="case-detail"><span class="detail-label">EXPECTED RESULT</span><p>{{ case.expected_result }}</p>
+      <div class="api-contract">{% if case.http_method %}<span class="contract-method">{{ case.http_method }}</span><code>{{ case.api_path }}</code><span class="contract-status">{{ case.expected_status }}</span>{% else %}<span class="contract-unset"><i></i>No API check configured</span>{% endif %}</div>
+    </div></div>
+    <div class="case-card-actions">
+      <details class="edit-details"><summary><svg viewBox="0 0 24 24"><path d="m15 5 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg>Edit</summary>
+        <form method="post" action="{{ url_for('test_cases.edit_test_case', case_id=case.id) }}" class="edit-form">
+          <label>Scenario<input name="scenario" required value="{{ case.scenario }}"></label>
+          <label>Test type<select name="test_type">{% for type in ["Positive", "Negative", "Edge"] %}<option {% if case.test_type == type %}selected{% endif %}>{{ type }}</option>{% endfor %}</select></label>
+          <label class="form-wide">Steps<textarea name="steps" required rows="3">{{ case.steps }}</textarea></label>
+          <label class="form-wide">Expected result<textarea name="expected_result" required rows="2">{{ case.expected_result }}</textarea></label>
+          <div class="form-wide form-divider">OPTIONAL HTTP STATUS CHECK</div>
+          <label>Method<select name="http_method"><option value="">Not configured</option>{% for method in ["GET", "POST", "PUT", "PATCH", "DELETE"] %}<option {% if case.http_method == method %}selected{% endif %}>{{ method }}</option>{% endfor %}</select></label>
+          <label>Relative path<input name="api_path" value="{{ case.api_path or '' }}" placeholder="/api/health"></label>
+          <label>Expected status<input name="expected_status" type="number" min="100" max="599" value="{{ case.expected_status or '' }}" placeholder="200"></label>
+          <button class="button button-primary form-wide" type="submit">Save changes</button>
+        </form>
+      </details>
+      <form method="post" action="{{ url_for('test_cases.delete_test_case', case_id=case.id) }}" data-confirm="Delete this test case?"><button class="case-action danger-action" type="submit"><svg viewBox="0 0 24 24"><path d="M4 7h16m-10 4v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg>Delete</button></form>
+      <a class="case-action execute-action" href="{{ url_for('execution.execution', case_ids=case.id) }}#run-tests"><svg viewBox="0 0 24 24"><path d="m9 6 10 6-10 6z"/><circle cx="12" cy="12" r="9"/></svg>Execute</a>
+    </div>
+  </article>{% endfor %}</div>
+  {% else %}{{ empty_state("No test cases yet", "Add a requirement to generate your first positive, negative, and edge test scenarios.", url_for('requirements.requirements'), "Generate test cases") }}{% endif %}
+</section>
+{% endblock %}

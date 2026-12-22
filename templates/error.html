@@ -1,0 +1,3 @@
+{% extends "base.html" %}
+{% block title %}Page not found{% endblock %}
+{% block content %}<div class="empty-state error-page"><span class="empty-icon">!</span><h1>Page unavailable</h1><p>{{ message }}</p><a class="button primary" href="{{ url_for('dashboard.dashboard') }}">Return to dashboard</a></div>{% endblock %}

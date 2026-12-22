@@ -1,0 +1,1 @@
+The service provides a health-check endpoint that returns HTTP 200 when the service is available.

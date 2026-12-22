@@ -1,0 +1,18 @@
+{% macro metric_card(label, value, caption, icon, tone='blue') -%}
+<article class="metric-card panel-glass">
+  <div class="metric-copy"><span class="metric-label">{{ label }}</span><strong class="metric-value" data-count="{{ value if value is number else '' }}">{{ value }}</strong><span class="metric-caption">{{ caption }}</span></div>
+  <span class="metric-icon {{ tone }}" aria-hidden="true">{{ icon|safe }}</span>
+</article>
+{%- endmacro %}
+
+{% macro status_badge(status) -%}
+<span class="status-badge {{ status|lower|replace(' ', '-') }}">{{ status }}</span>
+{%- endmacro %}
+
+{% macro empty_state(title, message, href='', action='') -%}
+<div class="empty-state">
+  <span class="empty-state-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.64 5.64l2.12 2.12m8.48 8.48 2.12 2.12m0-12.72-2.12 2.12m-8.48 8.48-2.12 2.12"/><circle cx="12" cy="12" r="5"/></svg></span>
+  <h3>{{ title }}</h3><p>{{ message }}</p>
+  {% if href and action %}<a class="button button-secondary" href="{{ href }}">{{ action }} <span aria-hidden="true">→</span></a>{% endif %}
+</div>
+{%- endmacro %}

@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% from "components.html" import status_badge, empty_state %}
+{% block title %}Test Execution{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><span class="eyebrow">AUTOMATED QUALITY GATES</span><h2>Test Execution</h2><p>Run configured PyTest checks and inspect the results as recorded.</p></div>
+  <a class="button button-secondary" href="{{ url_for('test_cases.test_cases') }}">Configure test cases <span aria-hidden="true">→</span></a>
+</div>
+<div class="execution-overview">
+  <section class="panel-glass run-status-panel">
+    <div class="run-status-copy"><span class="eyebrow">LATEST TEST SUITE</span>
+      {% if latest_run %}<h3>{% if latest_run.status == 'failed' %}Run needs attention{% else %}Latest run complete{% endif %}</h3><p>Run #{{ latest_run.id }} · {{ latest_run.run_type }} · {{ latest_run.started_at }}</p>
+      {% else %}<h3>Ready when you are</h3><p>No test suite has been executed yet. Choose cases below to start.</p>{% endif %}
+      {% if latest_run %}{{ status_badge(latest_run.status) }}{% else %}<span class="status-badge not-executed">No runs yet</span>{% endif %}
+    </div>
+    <div class="progress-gauge {% if latest_run and latest_run.status == 'failed' %}gauge-warning{% endif %}" style="--progress: {% if latest_run and run_counts.total %}100{% else %}0{% endif %}">
+      <div class="progress-gauge-inner"><strong>{% if latest_run and run_counts.total %}100<span>%</span>{% else %}—{% endif %}</strong><small>{% if latest_run %}RECORDED{% else %}NO RUN{% endif %}</small></div>
+    </div>
+    <div class="run-stat-row">
+      {% if latest_run %}<div><i class="run-dot pass"></i><strong>{{ run_counts.passed or 0 }}</strong><small>Passed</small></div><div><i class="run-dot fail"></i><strong>{{ run_counts.failed or 0 }}</strong><small>Failed</small></div><div><i class="run-dot skip"></i><strong>{{ run_counts.blocked or 0 }}</strong><small>Not executable</small></div>
+      {% else %}<div><i class="run-dot pass"></i><strong>—</strong><small>Passed</small></div><div><i class="run-dot fail"></i><strong>—</strong><small>Failed</small></div><div><i class="run-dot skip"></i><strong>—</strong><small>Not executable</small></div>{% endif %}
+    </div>
+  </section>
+  <section class="panel-glass run-config-panel" id="run-tests">
+    <div class="section-heading"><div><span class="eyebrow">NEW EXECUTION</span><h3>Configure a test run</h3><p>Checks make real HTTP requests to your target.</p></div><span class="section-index">PYTEST</span></div>
+    {% if cases %}<form method="post" action="{{ url_for('execution.run_tests') }}" class="run-form" id="run-form">
+      <label class="field-label" for="target_url">Target base URL</label><input id="target_url" name="target_url" type="url" required placeholder="http://localhost:5000">
+      <span class="field-hint">Only test systems that you own or are authorized to assess. Each request has a 10-second timeout.</span>
+      <div class="case-select-heading"><strong>Select test cases</strong><span id="selected-count">0 selected</span></div>
+      <div class="run-case-list">{% for case in cases %}<label class="run-case-option"><input type="checkbox" name="case_ids" value="{{ case.id }}" data-executable="{{ 'true' if case.http_method else 'false' }}" {% if case.id|string in request.args.getlist('case_ids') %}checked{% endif %}><span class="run-case-copy"><strong class="case-key">{{ case.case_key }}</strong><small>{{ case.scenario }}</small></span>{% if case.http_method %}<span class="api-method">{{ case.http_method }} {{ case.api_path }} · {{ case.expected_status }}</span>{% else %}<span class="status-badge not-executed">Not executable</span>{% endif %}</label>{% endfor %}</div>
+      <div class="run-actions"><button class="button button-primary" type="submit"><svg viewBox="0 0 24 24"><path d="m9 6 10 6-10 6z"/><circle cx="12" cy="12" r="9"/></svg>Run selected tests</button><button class="button button-secondary" type="submit" data-run-all>Run all executable</button></div>
+      <p class="form-footnote">Cases without an API contract are recorded as not executable, never as passed.</p>
+    </form>{% else %}{{ empty_state("No test cases available", "Add a requirement and generate cases before starting an execution.", url_for('requirements.requirements'), "Add a requirement") }}{% endif %}
+  </section>
+</div>
+
+<form id="selenium-tests" method="post" action="{{ url_for('execution.run_selenium_tests') }}" class="panel-glass run-form" style="margin-bottom:15px">
+  <div class="section-heading"><div><span class="eyebrow">SELENIUM BROWSER EXECUTION</span><h3>Execute browser tests</h3><p>Open the Software Under Test, interact with discovered elements, and capture real screenshots on failure.</p></div><span class="section-index">SELENIUM</span></div>
+  <div style="padding:0 22px 22px">
+    <label class="field-label" for="selenium_target_url">Application URL</label>
+    <input id="selenium_target_url" name="target_url" type="url" required placeholder="http://127.0.0.1:5000/sample/application">
+    <div class="run-case-list" style="margin-top:10px">
+      {% for case in cases %}
+      <label class="run-case-option"><input type="checkbox" name="case_ids" value="{{ case.id }}">
+        <span class="run-case-copy"><strong class="case-key">{{ case.case_key }}</strong><small>{{ case.scenario }}</small></span>
+        <span class="status-badge {% if case.test_type == 'Positive' %}passed{% elif case.test_type == 'Negative' %}blocked{% else %}medium{% endif %}">{{ case.test_type or 'Browser' }}</span>
+      </label>
+      {% endfor %}
+    </div>
+    <button class="button button-primary" type="submit">Execute Selected in Selenium</button>
+  </div>
+</form>
+
+<div class="execution-content-grid">
+  <section class="panel-glass">
+    <div class="section-heading"><div><span class="eyebrow">REAL TEST OUTPUT</span><h3>Execution log</h3><p>Results, statuses, and timestamps recorded by the latest runs.</p></div><a class="text-link" href="{{ url_for('reports.reports') }}">Quality reports <span>→</span></a></div>
+    {% if results %}<div class="execution-log">{% for result in results %}<article class="log-row" data-searchable><span class="activity-status {{ result.status }}"></span><time>{{ result.created_at }}</time><div class="log-message"><strong>{{ result.case_key }} <span>{{ "completed with" if result.status in ['failed','error'] else "finished as" }}</span> {{ result.status|upper }}</strong><small>{{ result.scenario or "Test case no longer available" }}</small>{% if result.actual_result %}<p>Actual: {{ result.actual_result }}</p>{% endif %}{% if result.error_message %}<p>Error: {{ result.error_message }}</p>{% endif %}{% if result.screenshot_path %}<a class="text-link" href="/{{ result.screenshot_path }}">View Screenshot <span>→</span></a>{% endif %}</div><span class="log-duration">{{ "%.3f"|format(result.duration_seconds) }}s</span></article>{% endfor %}</div>
+    {% else %}{{ empty_state("No test runs yet", "Run a configured test suite to see the actual PyTest output and execution timings here.", "#run-tests", "Configure a test run") }}{% endif %}
+  </section>
+  <section class="panel-glass">
+    <div class="section-heading"><div><span class="eyebrow">RUN HISTORY</span><h3>Recent suites</h3><p>Persistent local execution records.</p></div></div>
+    {% if runs %}<div class="suite-list">{% for run in runs %}<article class="suite-row" data-searchable><span class="suite-icon {% if run.status == 'failed' %}failed{% else %}complete{% endif %}"><svg viewBox="0 0 24 24"><path d="M7 3h10v4H7zM5 7H4v14h16V7h-1"/><path d="m9 14 2 2 4-5"/></svg></span><div class="suite-copy"><strong>Run #{{ run.id }}</strong><small>{{ run.target_url or "Target unavailable" }}</small><time>{{ run.started_at }}{% if run.duration_seconds is not none %} · {{ "%.3f"|format(run.duration_seconds) }}s{% endif %}</time></div>{{ status_badge(run.status) }}</article>{% endfor %}</div>
+    {% else %}{{ empty_state("No run history", "Completed suites are stored locally for future comparison.") }}{% endif %}
+  </section>
+</div>
+{% endblock %}

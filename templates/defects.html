@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "components.html" import metric_card, status_badge, empty_state %}
+{% block title %}Defect Analysis{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><span class="eyebrow">OBSERVED FAILURE ANALYSIS</span><h2>Defect Analysis</h2><p>Identify risk in observed test failures before it reaches production.</p></div>
+  <span class="engine-status"><i></i> Heuristic risk analysis</span>
+</div>
+<div class="notice notice-info"><span class="notice-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg></span><p><strong>{{ "Risk labels are heuristic" if not model_status.trained else "Model status" }}</strong> {{ model_status.message }} Only executed failures create defects; labels are not machine-learning predictions.</p></div>
+<section class="risk-summary-grid">
+  {{ metric_card("High risk", risks.High, "Observed high-risk failures", '<svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="M12 8v4m0 4h.01"/></svg>', "red") }}
+  {{ metric_card("Medium risk", risks.Medium, "Observed medium-risk failures", '<svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="M12 8v5"/></svg>', "amber") }}
+  {{ metric_card("Low risk", risks.Low, "Observed low-risk failures", '<svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></svg>', "green") }}
+</section>
+
+<div class="dashboard-grid defect-dashboard">
+  <section class="panel-glass risk-chart-panel">
+    <div class="section-heading"><div><span class="eyebrow">OBSERVED DEFECTS</span><h3>Risk distribution</h3><p>Severity counts from recorded failures.</p></div></div>
+    {% if defects %}<div class="risk-chart-wrap"><canvas id="risk-chart" aria-label="Observed defect risk distribution"></canvas><div class="risk-chart-legend"><span><i class="risk-key high"></i>High <b>{{ risks.High }}</b></span><span><i class="risk-key medium"></i>Medium <b>{{ risks.Medium }}</b></span><span><i class="risk-key low"></i>Low <b>{{ risks.Low }}</b></span></div></div>
+    <script type="application/json" id="risk-data">{{ risks|tojson }}</script>
+    {% else %}{{ empty_state("No risk distribution yet", "Run tests to establish observed failures. No defect or risk counts are fabricated.") }}{% endif %}
+  </section>
+  <section class="panel-glass defect-explainer">
+    <span class="ai-orb"><svg viewBox="0 0 24 24"><path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7z"/></svg></span>
+    <span class="eyebrow">HOW RISK IS ASSIGNED</span>
+    <h3>Transparent by design.</h3>
+    <p>Risk comes from simple rules applied to observed failure text. High-risk keywords include security, unauthorized access, data loss, payment, and crashes. There is no trained defect prediction model without labeled data.</p>
+    <a class="text-link" href="{{ url_for('reports.reports') }}">Review quality report <span>→</span></a>
+  </section>
+</div>
+
+<section class="panel-glass defects-list-panel">
+  <div class="section-heading"><div><span class="eyebrow">FAILURE QUEUE</span><h3>Detected defects <span class="count-chip">{{ defects|length }}</span></h3><p>Each item is linked to a real failed test result.</p></div></div>
+  {% if defects %}<div class="defect-card-grid">{% for defect in defects %}<article class="defect-card" data-searchable>
+    <div class="defect-card-top"><span class="defect-id">DEF-{{ "%04d"|format(defect.id) }}</span>{{ status_badge(defect.risk_level) }}</div>
+    <h4>{{ defect.area }}</h4><p class="defect-requirement">{{ defect.requirement_title or "Requirement unavailable" }}</p>
+    <div class="defect-facts"><span><small>FAILED TEST</small><strong>{{ defect.case_key }}</strong></span><span><small>DETECTED</small><strong>{{ defect.detected_at }}</strong></span></div>
+    <div class="defect-summary"><small>OBSERVED FAILURE</small><p>{{ defect.summary }}</p></div>
+    <details class="defect-details"><summary>View failure details</summary><div><strong>{{ defect.scenario or "Scenario unavailable" }}</strong><p>{{ defect.summary }}</p></div></details>
+  </article>{% endfor %}</div>
+  {% else %}{{ empty_state("No defects detected", "Defects are created only from actual failed test runs. Execute a test to begin collecting evidence.", url_for('execution.execution'), "Go to test execution") }}{% endif %}
+</section>
+{% endblock %}
