@@ -1,75 +1,80 @@
 # TestGenius
 
-TestGenius is a local-first software testing workbench built with Flask, SQLite, PyTest, and Selenium. It turns requirement text into editable positive, negative, and edge-case test plans, runs HTTP status checks and simple browser checks against an application you point it at, records the real results, and summarizes observed failures.
+TestGenius is a local-first software testing workbench built with Flask, SQLite, PyTest, and Selenium. It turns written requirements into editable test cases, runs checks against a target application, records the actual results, and summarizes observed failures.
 
-**There is no machine learning in this project.** Test generation uses fixed templates, and defect risk labels use keyword rules. Nothing needs an API key. A test case that has no executable check is recorded as **not executable**, never as a pass.
+The project does not use machine learning or external APIs. Test cases are generated from fixed templates, and defect risk labels use simple keyword rules.
 
-## Features
+## What the project does
 
-- **Dashboard** with case totals, actual pass/fail results, observed defects, and recent activity.
-- **Requirements:** type a user story or upload a UTF-8 `.txt` file (256 KB limit).
-- **Test generator (rule-based):** creates one Positive, one Negative, and one Edge case per requirement from templates. These are test ideas, not verified tests. Edit or delete any case, and export all cases to CSV.
-- **HTTP checks (PyTest):** give a case a method, a relative path, and an expected status, then run it against a target URL. The runner checks the status code only.
-- **Guided testing assistant** (`/start`) and **Test Application** page: enter a website URL, TestGenius opens it in headless Chrome with Selenium, lists the forms and buttons it finds, generates browser-oriented cases, runs them, and saves screenshots.
-- **Defect analysis:** failed results become defect records with a Low/Medium/High label chosen by simple keyword rules (for example "security" or "payment" gives High).
-- **Quality reports:** a quality score calculated only from this workspace's results, charts, and CSV export.
-- **Demo targets:** a sample web app at `/sample/application` (for browser checks) and `samples/demo_target.py` (for HTTP checks).
-- SQLite storage that is created automatically. No execution results are pre-seeded.
+- Converts requirements into Positive, Negative, and Edge test plans.
+- Lets users edit, delete, and export test cases to CSV.
+- Runs HTTP status checks against a target URL with PyTest.
+- Uses Selenium to analyze web pages and run simple browser smoke checks.
+- Records passed, failed, blocked, and error results in SQLite.
+- Creates defect records for failures and assigns Low, Medium, or High risk labels.
+- Displays test coverage, recent activity, quality scores, charts, and reports.
+- Includes a built-in demo application and a sample HTTP target.
 
-## What the checks do and do not prove
+## How testing works
 
-| Check | What it verifies | Limits |
-|---|---|---|
-| HTTP (PyTest) | The response status code equals the expected value. | Says nothing about page content or business logic. |
-| Browser (Selenium) | Simple heuristics, listed below. | These are **smoke checks**, not proof the feature is correct. |
+### HTTP checks
 
-Selenium pass rules:
+Each test case can have an HTTP method, relative path, and expected status code. PyTest sends a request to the target URL and compares the response status.
 
-- **Positive:** passes if the URL or page text changed after interacting, or if a submit button was found.
-- **Negative:** passes if the URL stayed the same and the page text changed or contains a word such as "required", "invalid", "error", or "empty".
-- **Edge:** passes if the page still has a URL and title after long or unusual input.
+This check verifies only the status code. It does not verify page content or business logic.
 
-A failure is real evidence that something looked wrong. A pass only means these loose conditions held.
+### Browser checks
 
-## Run in VS Code (Windows)
+Selenium opens the application in headless Chrome, detects visible forms and buttons, and runs simple smoke checks.
 
-1. Open this project folder in VS Code.
-2. Open **Terminal → New Terminal** and create and activate a virtual environment:
+- **Positive:** passes when the URL or page text changes, or a submit button is found.
+- **Negative:** passes when the page stays at the same URL and validation text appears or the page changes.
+- **Edge:** passes when the application remains reachable after unusual or long input.
+
+These checks are intentionally limited. A pass means the loose browser condition was met, not that the feature is fully correct.
+
+## Running the project
+
+This project is designed for Windows and VS Code.
+
+1. Create and activate a virtual environment:
 
    ```powershell
    py -m venv .venv
    .\.venv\Scripts\Activate.ps1
    ```
 
-   If PowerShell blocks activation, use `.\.venv\Scripts\python.exe` in place of `python` below.
-3. Install dependencies:
+2. Install dependencies:
 
    ```powershell
    python -m pip install -r requirements.txt
    ```
-4. Start the app:
+
+3. Start the application:
 
    ```powershell
    python app.py
    ```
-5. Open <http://127.0.0.1:5000>. A local `testgenius.db` is created automatically with one sample requirement and three generated plans.
 
-The browser features (guided assistant, Test Application, Selenium runs) need **Google Chrome** installed. Selenium 4 normally downloads a matching driver automatically. The rest of the app works without Chrome.
+4. Open <http://127.0.0.1:5000>.
 
-### Try the HTTP-check demo
+A local `testgenius.db` database is created automatically. Google Chrome is required for Selenium browser features; the rest of the application works without Chrome.
 
-1. In a second terminal, start the example target:
+## Try the demos
 
-   ```powershell
-   .\.venv\Scripts\python.exe samples\demo_target.py
-   ```
-2. In TestGenius, open **Test cases**. The sample positive case checks `GET /health` for status `200`.
-3. Open **Test execution**, set the target URL to `http://127.0.0.1:5001`, select that case, and run it with PyTest.
-4. See the result on the dashboard and in Quality reports. If the target's response changes, you get a real failure and a defect record.
+### HTTP demo
 
-### Try the browser demo
+In one terminal, start the sample target:
 
-Open **Test Application** and connect the built-in sample, `http://127.0.0.1:5000/sample/application` (a small login and search page). Generate cases, then run the Selenium suite from **Test execution**.
+```powershell
+.\.venv\Scripts\python.exe samples\demo_target.py
+```
+
+Then open TestGenius at <http://127.0.0.1:5000>, select the sample `GET /health` case, set the target URL to `http://127.0.0.1:5001`, and run it from **Test execution**.
+
+### Browser demo
+
+Open **Test Application**, connect the built-in sample at `http://127.0.0.1:5000/sample/application`, generate test cases, and run them from **Test execution**.
 
 ## Tests
 
@@ -77,16 +82,7 @@ Open **Test Application** and connect the built-in sample, `http://127.0.0.1:500
 python -m pytest tests
 ```
 
-The tests use a temporary SQLite database and do not touch your data. They cover the pages, requirement and case workflows, HTTP check validation, the rule-based generator and risk labels, and CSV export safety. They do not cover the Selenium paths.
-
-## Security notes
-
-This is a local learning project. **Do not deploy it to the internet as it is.**
-
-- There is no login and no CSRF protection.
-- The server makes requests to, and browses, any URL a user enters. On a shared network this could be used to reach internal addresses.
-- Headless Chrome runs with `--no-sandbox`.
-- CSV exports prefix cells that start with `=`, `+`, `-`, or `@` with an apostrophe, so spreadsheets do not run exported text as formulas.
+The tests use a temporary SQLite database and cover application routes, requirement and test-case workflows, HTTP validation, rule-based generation, defect risk labels, and CSV export safety.
 
 ## Docker
 
@@ -95,27 +91,38 @@ docker build -t testgenius .
 docker run --rm -p 127.0.0.1:5000:5000 -v testgenius-data:/data testgenius
 ```
 
-Open <http://127.0.0.1:5000>. Publishing the port on `127.0.0.1` only (as above) keeps the app off your network. The image does **not** include Chrome, so the browser features will report that no driver is available. Requirements, test cases, HTTP checks, defects, and reports all work. The Flask development server is meant for local demonstration, not production.
+The Docker image does not include Chrome, so browser features are unavailable in the container.
 
-## Project layout
+## Project structure
 
-```
-app.py              application factory
-routes/             Flask blueprints (dashboard, requirements, test cases, execution, wizard, defects, reports)
-rules/              rule-based test generator and defect risk labels
-testing/            PyTest HTTP runner and Selenium helpers
+```text
+app.py              Flask application factory
+routes/             Application blueprints
+rules/              Test generation and defect risk rules
+testing/            PyTest and Selenium runners
 database/           SQLite setup
-csv_safety.py       CSV formula-injection protection
-templates/ static/  UI
-samples/            demo target app and sample data
+templates/          HTML templates
+static/             CSS and JavaScript
+samples/            Demo target and sample data
 tests/              PyTest suite
 ```
 
-## Data and configuration
+## Configuration
 
-- SQLite file: `testgenius.db` in the project root. Override with `TESTGENIUS_DATABASE`.
-- Bind address: `TESTGENIUS_HOST` (default is localhost).
-- Tables: `requirements`, `test_cases`, `test_runs`, `test_results`, `defects`, `sut_applications`, and `test_sessions`.
-- Uploaded requirement text is stored in the local database and never executed.
-- Only failures create defect records.
-- Screenshots from browser runs are saved in `static/screenshots/` and are not committed to git.
+- `TESTGENIUS_DATABASE`: override the SQLite database path.
+- `TESTGENIUS_HOST`: override the Flask bind address.
+- `TESTGENIUS_SECRET_KEY`: set a persistent Flask secret key.
+
+## Security and limitations
+
+This is a local learning project and should not be deployed publicly as-is.
+
+- There is no login or CSRF protection.
+- User-entered URLs can reach internal addresses on a shared network.
+- Headless Chrome uses `--no-sandbox`.
+- Browser checks are smoke checks, not proof of complete correctness.
+- CSV exports protect spreadsheet cells against formula injection.
+
+## Built with
+
+Python, Flask, SQLite, PyTest, Selenium, HTML, CSS, and JavaScript
