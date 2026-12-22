@@ -2,12 +2,12 @@
 
 TestGenius is a local-first software testing workbench built with Flask, SQLite, PyTest, and Selenium. It turns written requirements into editable test cases, runs checks against a target application, records the actual results, and summarizes observed failures.
 
-The project can generate test cases with a local Ollama LLM from the requirement prompt. If Ollama is unavailable, it explicitly falls back to fixed rule-based templates. Defect risk labels use simple keyword rules.
+The project can generate test cases from a requirement prompt with Ollama or any OpenAI-compatible LLM endpoint. It also offers a built-in rule-based generator. If the selected LLM is unavailable, TestGenius explicitly falls back to fixed templates.
 
 ## What the project does
 
 - Converts requirements into Positive, Negative, and Edge test plans.
-- Uses a local Ollama LLM to generate test cases from a prompt.
+- Lets users select Ollama, an OpenAI-compatible endpoint, or the rule-based generator.
 - Lets users edit, delete, and export test cases to CSV.
 - Runs HTTP status checks against a target URL with PyTest.
 - Uses Selenium to analyze web pages and run simple browser smoke checks.
@@ -61,6 +61,16 @@ This project is designed for Windows and VS Code.
 
 A local `testgenius.db` database is created automatically. Google Chrome is required for Selenium browser features; the rest of the application works without Chrome.
 
+### Select an LLM
+
+The Test Generator and guided wizard let you choose:
+
+- **Ollama (local):** use a model installed through Ollama.
+- **OpenAI-compatible endpoint:** use LM Studio, vLLM, LocalAI, OpenAI, or another service exposing `/v1/chat/completions`.
+- **Rule-based:** use fixed templates without an LLM.
+
+You can enter the model name, endpoint, and optional API key in the form. API keys are sent only for that request and are not stored.
+
 ### Use local Ollama generation
 
 Install Ollama, start it, and download a model:
@@ -70,11 +80,13 @@ ollama pull llama3.2
 ollama serve
 ```
 
-TestGenius uses `http://127.0.0.1:11434` and the `llama3.2` model by default. Override them with:
+TestGenius uses `http://127.0.0.1:11434` and the `llama3.2` model by default. Override them in the form or with:
 
 - `OLLAMA_URL`: Ollama server URL, for example `http://127.0.0.1:11434`
 - `OLLAMA_MODEL`: installed model name
-- `OLLAMA_TIMEOUT`: request timeout in seconds
+- `OLLAMA_TIMEOUT` or `LLM_TIMEOUT`: request timeout in seconds
+
+OpenAI-compatible defaults can be set with `OPENAI_COMPATIBLE_URL`, `OPENAI_COMPATIBLE_MODEL`, and `OPENAI_COMPATIBLE_API_KEY`.
 
 If Ollama is not running or returns an invalid response, TestGenius displays a warning and uses the rule-based generator.
 

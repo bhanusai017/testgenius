@@ -95,6 +95,18 @@
           </div>
           <label class="own-test" for="description">Or describe your own test</label>
           <textarea id="description" name="description" placeholder="Test whether a user can log in with a valid username and password."></textarea>
+          <label class="own-test" for="wizard-llm-provider">LLM provider</label>
+          <select id="wizard-llm-provider" name="llm_provider" class="sut-select">
+            <option value="ollama">Ollama (local)</option>
+            <option value="openai-compatible">OpenAI-compatible endpoint</option>
+            <option value="rule-based">Rule-based (no LLM)</option>
+          </select>
+          <label class="own-test" for="wizard-llm-model">Model name (optional)</label>
+          <input id="wizard-llm-model" name="llm_model" type="text" placeholder="e.g. llama3.2 or local-model">
+          <label class="own-test" for="wizard-llm-endpoint">LLM endpoint (optional)</label>
+          <input id="wizard-llm-endpoint" name="llm_endpoint" type="url" placeholder="http://127.0.0.1:11434 or .../v1/chat/completions">
+          <label class="own-test" for="wizard-llm-api-key">API key (optional, not stored)</label>
+          <input id="wizard-llm-api-key" name="llm_api_key" type="password" autocomplete="off">
           <div class="navigation">
             <a class="back-button" href="{{ url_for('wizard.start') }}?step=1">← Back</a>
             <button class="primary-button" type="submit">Generate Test Cases →</button>

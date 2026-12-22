@@ -56,6 +56,10 @@ def create_requirement():
     title = request.form.get("title", "").strip()
     content = request.form.get("content", "").strip()
     upload = request.files.get("file")
+    llm_provider = request.form.get("llm_provider", "ollama").strip()
+    llm_endpoint = request.form.get("llm_endpoint", "").strip()
+    llm_model = request.form.get("llm_model", "").strip()
+    llm_api_key = request.form.get("llm_api_key", "").strip()
     if upload and upload.filename:
         extension = os.path.splitext(secure_filename(upload.filename))[1].lower()
         if extension not in ALLOWED_EXTENSIONS:
@@ -82,15 +86,29 @@ def create_requirement():
             "INSERT INTO requirements(title, content) VALUES (?, ?)", (title[:120], content)
         )
         requirement_id = cursor.lastrowid
-        try:
-            cases = generate_test_cases_with_llm(content, requirement_id)
-        except LLMGenerationError as error:
+        if llm_provider == "rule-based":
             cases = generate_test_cases(content, requirement_id)
-            flash(
-                "Ollama unavailable; rule-based test cases were generated instead. "
-                "{}".format(error),
-                "error",
-            )
+        else:
+            try:
+                cases = generate_test_cases_with_llm(
+                    content,
+                    requirement_id,
+                    provider=llm_provider,
+                    endpoint=llm_endpoint or None,
+                    model=llm_model or None,
+                    api_key=llm_api_key or None,
+                )
+            except LLMGenerationError as error:
+                cases = generate_test_cases(content, requirement_id)
+                provider_name = {
+                    "ollama": "Ollama",
+                    "openai-compatible": "OpenAI-compatible LLM",
+                }.get(llm_provider, llm_provider)
+                flash(
+                    "{} unavailable; rule-based test cases were generated instead. "
+                    "{}".format(provider_name, error),
+                    "error",
+                )
         db.executemany(
             """INSERT INTO test_cases
                (requirement_id, case_key, scenario, steps, expected_result, test_type)

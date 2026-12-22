@@ -96,6 +96,10 @@ def generate():
 
     choice = request.form.get("choice", "Everything")
     description = request.form.get("description", "").strip()
+    llm_provider = request.form.get("llm_provider", "ollama").strip()
+    llm_endpoint = request.form.get("llm_endpoint", "").strip()
+    llm_model = request.form.get("llm_model", "").strip()
+    llm_api_key = request.form.get("llm_api_key", "").strip()
     if description:
         choice = "Custom"
 
@@ -122,15 +126,29 @@ def generate():
             )),
         )
         req_id = req.lastrowid
-        try:
-            general = generate_test_cases_with_llm(requirements_text, req_id)
-        except LLMGenerationError as error:
+        if llm_provider == "rule-based":
             general = generate_test_cases(requirements_text, req_id)
-            flash(
-                "Ollama unavailable; rule-based test cases were generated instead. "
-                "{}".format(error),
-                "error",
-            )
+        else:
+            try:
+                general = generate_test_cases_with_llm(
+                    requirements_text,
+                    req_id,
+                    provider=llm_provider,
+                    endpoint=llm_endpoint or None,
+                    model=llm_model or None,
+                    api_key=llm_api_key or None,
+                )
+            except LLMGenerationError as error:
+                general = generate_test_cases(requirements_text, req_id)
+                provider_name = {
+                    "ollama": "Ollama",
+                    "openai-compatible": "OpenAI-compatible LLM",
+                }.get(llm_provider, llm_provider)
+                flash(
+                    "{} unavailable; rule-based test cases were generated instead. "
+                    "{}".format(provider_name, error),
+                    "error",
+                )
 
         # Add simple Selenium-oriented cards when elements were discovered.
         forms = analysis.get("forms", [])

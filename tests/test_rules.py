@@ -50,7 +50,7 @@ def test_ollama_generator_parses_structured_test_cases(monkeypatch):
     }
     monkeypatch.setattr(
         "rules.test_generator._ollama_chat",
-        lambda _prompt: json.dumps(response),
+        lambda _prompt, **_options: json.dumps(response),
     )
 
     cases = generate_test_cases_with_llm("Users can log in.", 42)
@@ -63,13 +63,39 @@ def test_ollama_generator_parses_structured_test_cases(monkeypatch):
 def test_ollama_generator_rejects_incomplete_response(monkeypatch):
     monkeypatch.setattr(
         "rules.test_generator._ollama_chat",
-        lambda _prompt: json.dumps({"test_cases": [
+        lambda _prompt, **_options: json.dumps({"test_cases": [
             {"test_type": "Positive", "scenario": "Valid", "steps": "Do it", "expected_result": "Works"}
         ]}),
     )
 
     with pytest.raises(LLMGenerationError):
         generate_test_cases_with_llm("A feature.", 1)
+
+
+def test_openai_compatible_generator_uses_selected_provider(monkeypatch):
+    response = {
+        "test_cases": [
+            {"test_type": "Positive", "scenario": "Valid", "steps": "Do valid action", "expected_result": "Works"},
+            {"test_type": "Negative", "scenario": "Invalid", "steps": "Do invalid action", "expected_result": "Rejected"},
+            {"test_type": "Edge", "scenario": "Boundary", "steps": "Use boundary value", "expected_result": "Handled"},
+        ]
+    }
+    monkeypatch.setattr(
+        "rules.test_generator._openai_compatible_chat",
+        lambda _prompt, **_options: json.dumps(response),
+    )
+
+    cases = generate_test_cases_with_llm(
+        "A feature.",
+        9,
+        provider="openai-compatible",
+        endpoint="http://localhost:1234/v1/chat/completions",
+        model="my-model",
+        api_key="secret",
+    )
+
+    assert [case["test_type"] for case in cases] == ["Positive", "Negative", "Edge"]
+    assert all(case["requirement_id"] == 9 for case in cases)
 
 
 @pytest.mark.parametrize(

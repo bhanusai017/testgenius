@@ -41,7 +41,7 @@ def test_requirement_submission_generates_three_test_types(client):
 
 
 def test_requirement_submission_falls_back_when_ollama_is_unavailable(client, monkeypatch):
-    def unavailable(_content, _requirement_id):
+    def unavailable(_content, _requirement_id, **_options):
         raise LLMGenerationError("Ollama is not running.")
 
     monkeypatch.setattr(
@@ -66,6 +66,28 @@ def test_requirement_submission_falls_back_when_ollama_is_unavailable(client, mo
                ORDER BY id"""
         ).fetchall()
     assert [row["test_type"] for row in types] == ["Positive", "Negative", "Edge"]
+
+
+def test_rule_based_provider_does_not_call_llm(client, monkeypatch):
+    def unexpected_llm(*_args, **_kwargs):
+        raise AssertionError("LLM should not be called.")
+
+    monkeypatch.setattr(
+        "routes.requirements.generate_test_cases_with_llm",
+        unexpected_llm,
+    )
+    response = client.post(
+        "/requirements",
+        data={
+            "title": "Rule-based requirement",
+            "content": "A user can complete a safe action.",
+            "llm_provider": "rule-based",
+        },
+        follow_redirects=True,
+    )
+
+    assert response.status_code == 200
+    assert b"Requirement saved and 3 test ideas generated." in response.data
 
 
 def test_text_upload_and_api_check_edit_validation(client):
