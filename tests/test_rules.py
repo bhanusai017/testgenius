@@ -1,8 +1,14 @@
-"""Unit tests for the rule-based generator and risk labels (no ML involved)."""
+"""Unit tests for test generation and defect risk labels."""
+import json
+
 import pytest
 
 from rules.defect_risk import assess_failure, model_status, train_model
-from rules.test_generator import generate_test_cases
+from rules.test_generator import (
+    LLMGenerationError,
+    generate_test_cases,
+    generate_test_cases_with_llm,
+)
 
 
 def test_generator_creates_positive_negative_and_edge_plans():
@@ -32,6 +38,38 @@ def test_generator_numbers_steps_and_caps_them_at_eight():
     steps = generate_test_cases(story, 1)[0]["steps"].splitlines()
     assert len(steps) == 8
     assert steps[0].startswith("1 ")
+
+
+def test_ollama_generator_parses_structured_test_cases(monkeypatch):
+    response = {
+        "test_cases": [
+            {"test_type": "Positive", "scenario": "Valid login", "steps": "Open login", "expected_result": "Login succeeds"},
+            {"test_type": "Negative", "scenario": "Invalid login", "steps": "Use bad password", "expected_result": "Login rejected"},
+            {"test_type": "Edge", "scenario": "Boundary login", "steps": "Use maximum length", "expected_result": "Handled safely"},
+        ]
+    }
+    monkeypatch.setattr(
+        "rules.test_generator._ollama_chat",
+        lambda _prompt: json.dumps(response),
+    )
+
+    cases = generate_test_cases_with_llm("Users can log in.", 42)
+
+    assert [case["test_type"] for case in cases] == ["Positive", "Negative", "Edge"]
+    assert all(case["requirement_id"] == 42 for case in cases)
+    assert all(case["case_key"].startswith("LLM-") for case in cases)
+
+
+def test_ollama_generator_rejects_incomplete_response(monkeypatch):
+    monkeypatch.setattr(
+        "rules.test_generator._ollama_chat",
+        lambda _prompt: json.dumps({"test_cases": [
+            {"test_type": "Positive", "scenario": "Valid", "steps": "Do it", "expected_result": "Works"}
+        ]}),
+    )
+
+    with pytest.raises(LLMGenerationError):
+        generate_test_cases_with_llm("A feature.", 1)
 
 
 @pytest.mark.parametrize(

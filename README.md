@@ -2,11 +2,12 @@
 
 TestGenius is a local-first software testing workbench built with Flask, SQLite, PyTest, and Selenium. It turns written requirements into editable test cases, runs checks against a target application, records the actual results, and summarizes observed failures.
 
-The project does not use machine learning or external APIs. Test cases are generated from fixed templates, and defect risk labels use simple keyword rules.
+The project can generate test cases with a local Ollama LLM from the requirement prompt. If Ollama is unavailable, it explicitly falls back to fixed rule-based templates. Defect risk labels use simple keyword rules.
 
 ## What the project does
 
 - Converts requirements into Positive, Negative, and Edge test plans.
+- Uses a local Ollama LLM to generate test cases from a prompt.
 - Lets users edit, delete, and export test cases to CSV.
 - Runs HTTP status checks against a target URL with PyTest.
 - Uses Selenium to analyze web pages and run simple browser smoke checks.
@@ -59,6 +60,23 @@ This project is designed for Windows and VS Code.
 4. Open <http://127.0.0.1:5000>.
 
 A local `testgenius.db` database is created automatically. Google Chrome is required for Selenium browser features; the rest of the application works without Chrome.
+
+### Use local Ollama generation
+
+Install Ollama, start it, and download a model:
+
+```powershell
+ollama pull llama3.2
+ollama serve
+```
+
+TestGenius uses `http://127.0.0.1:11434` and the `llama3.2` model by default. Override them with:
+
+- `OLLAMA_URL`: Ollama server URL, for example `http://127.0.0.1:11434`
+- `OLLAMA_MODEL`: installed model name
+- `OLLAMA_TIMEOUT`: request timeout in seconds
+
+If Ollama is not running or returns an invalid response, TestGenius displays a warning and uses the rule-based generator.
 
 ## Try the demos
 
@@ -125,4 +143,4 @@ This is a local learning project and should not be deployed publicly as-is.
 
 ## Built with
 
-Python, Flask, SQLite, PyTest, Selenium, HTML, CSS, and JavaScript
+Python, Flask, SQLite, PyTest, Selenium, Ollama, HTML, CSS, and JavaScript

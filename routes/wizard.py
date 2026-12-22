@@ -3,7 +3,11 @@ from urllib.parse import urlparse
 
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 
-from rules.test_generator import generate_test_cases
+from rules.test_generator import (
+    LLMGenerationError,
+    generate_test_cases,
+    generate_test_cases_with_llm,
+)
 from database.database import get_db
 from testing.selenium_runner import analyze_application, validate_sut_url
 
@@ -118,7 +122,15 @@ def generate():
             )),
         )
         req_id = req.lastrowid
-        general = generate_test_cases(requirements_text, req_id)
+        try:
+            general = generate_test_cases_with_llm(requirements_text, req_id)
+        except LLMGenerationError as error:
+            general = generate_test_cases(requirements_text, req_id)
+            flash(
+                "Ollama unavailable; rule-based test cases were generated instead. "
+                "{}".format(error),
+                "error",
+            )
 
         # Add simple Selenium-oriented cards when elements were discovered.
         forms = analysis.get("forms", [])

@@ -3,7 +3,11 @@ import os
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 from werkzeug.utils import secure_filename
 
-from rules.test_generator import generate_test_cases
+from rules.test_generator import (
+    LLMGenerationError,
+    generate_test_cases,
+    generate_test_cases_with_llm,
+)
 from database.database import get_db
 
 
@@ -78,7 +82,15 @@ def create_requirement():
             "INSERT INTO requirements(title, content) VALUES (?, ?)", (title[:120], content)
         )
         requirement_id = cursor.lastrowid
-        cases = generate_test_cases(content, requirement_id)
+        try:
+            cases = generate_test_cases_with_llm(content, requirement_id)
+        except LLMGenerationError as error:
+            cases = generate_test_cases(content, requirement_id)
+            flash(
+                "Ollama unavailable; rule-based test cases were generated instead. "
+                "{}".format(error),
+                "error",
+            )
         db.executemany(
             """INSERT INTO test_cases
                (requirement_id, case_key, scenario, steps, expected_result, test_type)

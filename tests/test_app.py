@@ -1,6 +1,7 @@
 import io
 
 from database.database import get_db
+from rules.test_generator import LLMGenerationError
 
 
 def test_starts_with_real_sample_plans_and_no_execution_results(client):
@@ -30,6 +31,34 @@ def test_requirement_submission_generates_three_test_types(client):
     )
     assert response.status_code == 200
     assert b"Requirement saved and 3 test ideas generated." in response.data
+    with get_db() as db:
+        types = db.execute(
+            """SELECT test_type FROM test_cases
+               WHERE requirement_id=(SELECT MAX(id) FROM requirements)
+               ORDER BY id"""
+        ).fetchall()
+    assert [row["test_type"] for row in types] == ["Positive", "Negative", "Edge"]
+
+
+def test_requirement_submission_falls_back_when_ollama_is_unavailable(client, monkeypatch):
+    def unavailable(_content, _requirement_id):
+        raise LLMGenerationError("Ollama is not running.")
+
+    monkeypatch.setattr(
+        "routes.requirements.generate_test_cases_with_llm",
+        unavailable,
+    )
+    response = client.post(
+        "/requirements",
+        data={
+            "title": "Account registration",
+            "content": "A user can register with a valid email address.",
+        },
+        follow_redirects=True,
+    )
+
+    assert response.status_code == 200
+    assert b"Ollama unavailable; rule-based test cases were generated instead." in response.data
     with get_db() as db:
         types = db.execute(
             """SELECT test_type FROM test_cases
