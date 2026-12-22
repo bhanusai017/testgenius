@@ -8,6 +8,9 @@ The project can generate test cases from a requirement prompt with Ollama or any
 
 - Converts requirements into Positive, Negative, and Edge test plans.
 - Lets users select Ollama, an OpenAI-compatible endpoint, or the rule-based generator.
+- Supports custom model names, endpoint URLs, and optional API keys.
+- Validates LLM-generated JSON before saving test cases.
+- Falls back to rule-based generation if the selected LLM is unavailable or returns invalid output.
 - Lets users edit, delete, and export test cases to CSV.
 - Runs HTTP status checks against a target URL with PyTest.
 - Uses Selenium to analyze web pages and run simple browser smoke checks.
@@ -88,7 +91,7 @@ TestGenius uses `http://127.0.0.1:11434` and the `llama3.2` model by default. Ov
 
 OpenAI-compatible defaults can be set with `OPENAI_COMPATIBLE_URL`, `OPENAI_COMPATIBLE_MODEL`, and `OPENAI_COMPATIBLE_API_KEY`.
 
-If Ollama is not running or returns an invalid response, TestGenius displays a warning and uses the rule-based generator.
+If the selected LLM is not running or returns an invalid response, TestGenius displays a warning and uses the rule-based generator.
 
 ## Try the demos
 
